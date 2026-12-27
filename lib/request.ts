@@ -2,9 +2,14 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 
 export function getClientIp(headers: Headers) {
+  // Trusted headers set by the Vercel edge first, then generic proxy fallbacks.
+  const vercel = headers.get('x-vercel-forwarded-for')
+  if (vercel) return vercel.split(',')[0].trim()
+  const real = headers.get('x-real-ip')?.trim()
+  if (real) return real
   const forwarded = headers.get('x-forwarded-for')
   if (forwarded) return forwarded.split(',')[0].trim()
-  return headers.get('x-real-ip')?.trim() || 'unknown'
+  return 'unknown'
 }
 
 /** IPs are only stored as salted hashes, used for rate limiting. */

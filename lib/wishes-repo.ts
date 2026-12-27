@@ -1,6 +1,6 @@
 import 'server-only'
 import { and, count, desc, eq, gt, sql } from 'drizzle-orm'
-import { db } from './db'
+import { db, ensureSchema } from './db'
 import { type WishRow, wishes } from './db/schema'
 import { findTagPosition } from './placement'
 import type { Wish, WishesResponse } from './types'
@@ -34,6 +34,7 @@ export async function getPublicWishes(): Promise<WishesResponse> {
   const cached = globalCache.wishCache
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.data
 
+  await ensureSchema()
   const [rows, [{ value: total }]] = await Promise.all([
     db.select().from(wishes).orderBy(desc(wishes.createdAt), desc(wishes.id)).limit(PUBLIC_LIMIT),
     db.select({ value: count() }).from(wishes),
@@ -45,6 +46,7 @@ export async function getPublicWishes(): Promise<WishesResponse> {
 }
 
 export async function getAllWishesForAdmin(): Promise<Wish[]> {
+  await ensureSchema()
   const rows = await db
     .select()
     .from(wishes)
@@ -56,6 +58,7 @@ export async function getAllWishesForAdmin(): Promise<Wish[]> {
 export type RateLimitResult = { ok: true } | { ok: false; reason: string }
 
 export async function checkRateLimits(ipHash: string, message: string): Promise<RateLimitResult> {
+  await ensureSchema()
   const [[recent], [hourly], [global], [duplicate]] = await Promise.all([
     db
       .select({ value: count() })
@@ -74,8 +77,9 @@ export async function checkRateLimits(ipHash: string, message: string): Promise<
       .from(wishes)
       .where(
         and(
+          eq(wishes.ipHash, ipHash),
           sql`lower(${wishes.message}) = lower(${message})`,
-          gt(wishes.createdAt, sql`now() - interval '1 day'`),
+          gt(wishes.createdAt, sql`now() - interval '1 hour'`),
         ),
       ),
   ])
@@ -88,6 +92,7 @@ export async function checkRateLimits(ipHash: string, message: string): Promise<
 }
 
 export async function createWish(input: { nickname: string; message: string; ipHash: string }) {
+  await ensureSchema()
   const existing = await db
     .select({ x: wishes.positionX, y: wishes.positionY, z: wishes.positionZ })
     .from(wishes)
@@ -106,6 +111,7 @@ export async function createWish(input: { nickname: string; message: string; ipH
 }
 
 export async function deleteWish(id: number) {
+  await ensureSchema()
   const deleted = await db.delete(wishes).where(eq(wishes.id, id)).returning({ id: wishes.id })
   invalidateWishCache()
   return deleted.length > 0
