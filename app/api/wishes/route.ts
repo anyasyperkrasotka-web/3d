@@ -5,7 +5,8 @@ import { checkRateLimits, createWish, getPublicWishes } from '@/lib/wishes-repo'
 
 export const dynamic = 'force-dynamic'
 
-const MIN_FORM_TIME_MS = 2500
+// Bots submit instantly; humans can fill a short wish in about a second.
+const MIN_FORM_TIME_MS = 1000
 
 export async function GET() {
   try {

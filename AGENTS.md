@@ -32,7 +32,7 @@ Interactive 3D New Year tree ("Ёлка желаний") — Next.js 16 App Rout
 ## Submission rules (don't break these)
 
 - POST body is validated by `wishInputSchema` (`lib/validation.ts`): normalizes/strips invisible chars, rejects URLs, max lengths in `lib/types.ts` (24/300).
-- Anti-bot contract with the form: fields `website` (honeypot, must be empty) and `elapsed` (ms since dialog opened; server rejects < 2500ms with 429). The client form (`components/wish-form-dialog.tsx`) sends both — keep them when touching the API.
+- Anti-bot contract with the form: fields `website` (honeypot, must be empty) and `elapsed` (ms since dialog opened; server rejects < 1000ms with 429). The client form (`components/wish-form-dialog.tsx`) sends both — keep them when touching the API.
 - Rate limits live in `lib/wishes-repo.ts` (`checkRateLimits`: 45s per IP, 5/hour per IP, 120/min global, no duplicate message by the same IP within 1 hour) plus in-memory burst limiter in `lib/request.ts`. Cross-site requests (`Sec-Fetch-Site: cross-site`) are rejected. IPs are stored only as salted SHA-256 hashes; `getClientIp` trusts `x-vercel-forwarded-for` / `x-real-ip` before `x-forwarded-for`.
 
 ## UI / styling
