@@ -1,6 +1,6 @@
 'use client'
 
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,11 +28,16 @@ export function WishFormDialog({ open, onOpenChange, onCreated }: Props) {
   const [submitting, setSubmitting] = useState(false)
   const openedAt = useRef(0)
 
+  // The dialog can be opened programmatically via `open` (from the header
+  // button), bypassing `handleOpenChange`, so track opening here.
+  useEffect(() => {
+    if (!open) return
+    openedAt.current = Date.now()
+    setError(null)
+    setSubmitting(false)
+  }, [open])
+
   function handleOpenChange(next: boolean) {
-    if (next) {
-      openedAt.current = Date.now()
-      setError(null)
-    }
     onOpenChange(next)
   }
 

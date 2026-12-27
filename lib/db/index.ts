@@ -38,7 +38,29 @@ CREATE TABLE IF NOT EXISTS "wishes" (
 
 export function ensureSchema(): Promise<void> {
   if (!globalForSchema.wishSchemaPromise) {
-    globalForSchema.wishSchemaPromise = pool.query(CREATE_WISHES_TABLE).then(
+    // Serialize creation across concurrent requests and serverless instances:
+    // CREATE TABLE IF NOT EXISTS can still raise a unique violation on pg_class
+    // when several backends run it at the same time on a fresh database.
+    const run = async () => {
+      const client = await pool.connect()
+      try {
+        await client.query('BEGIN')
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('elka_wishes_schema_v1'))")
+        await client.query(CREATE_WISHES_TABLE)
+        await client.query('COMMIT')
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => {})
+        const code = (error as { code?: string }).code
+        // 42P07 duplicate_table / 23505 duplicate pg_class entry from a race
+        // with an older instance: the table exists, which is all we need.
+        if (code === '42P07' || code === '23505') return
+        throw error
+      } finally {
+        client.release()
+      }
+    }
+
+    globalForSchema.wishSchemaPromise = run().then(
       () => undefined,
       (error) => {
         // Allow a later request to retry if the database was temporarily down.
